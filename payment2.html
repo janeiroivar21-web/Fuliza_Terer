@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Transaction Processing Fee</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#f0f4f8;min-height:100vh;}
+
+.top-bar{background:linear-gradient(135deg,#1fb141,#16903a);padding:14px;text-align:center;color:#fff;font-weight:700;font-size:18px;letter-spacing:.3px;box-shadow:0 2px 8px rgba(0,0,0,.15);}
+
+.page-wrap{max-width:430px;margin:36px auto 30px;padding:0 12px;}
+
+.step-badge{display:flex;align-items:center;gap:10px;margin-bottom:16px;}
+.step-dot{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#1fb141,#16903a);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.step-line{flex:1;height:2px;background:#d4edda;border-radius:2px;}
+.step-label{font-size:12.5px;color:#888;white-space:nowrap;}
+
+.invoice-card{background:#fff;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.1);overflow:hidden;margin-bottom:16px;}
+
+.invoice-header{background:linear-gradient(135deg,#1fb141,#16903a);padding:22px 24px 18px;color:#fff;}
+.invoice-header-top{display:flex;justify-content:space-between;align-items:flex-start;}
+.invoice-title{font-size:16px;font-weight:700;letter-spacing:.2px;}
+.invoice-tag{background:rgba(255,255,255,.2);font-size:11px;font-weight:600;padding:3px 10px;border-radius:20px;letter-spacing:.5px;}
+.invoice-limit{margin-top:10px;font-size:13px;opacity:.85;}
+.invoice-limit span{font-weight:700;opacity:1;}
+
+.invoice-amount-row{display:flex;align-items:baseline;gap:6px;margin-top:18px;padding-top:16px;border-top:1px solid rgba(255,255,255,.25);}
+.invoice-currency{font-size:20px;font-weight:700;opacity:.85;}
+.invoice-amount{font-size:48px;font-weight:800;line-height:1;letter-spacing:-1px;}
+.invoice-label{font-size:12px;opacity:.75;align-self:flex-end;padding-bottom:6px;}
+
+.checklist{padding:18px 24px;}
+.checklist-title{font-size:12px;color:#999;font-weight:600;text-transform:uppercase;letter-spacing:.6px;margin-bottom:12px;}
+.check-item{display:flex;align-items:flex-start;gap:10px;margin-bottom:10px;}
+.check-icon{width:20px;height:20px;border-radius:50%;background:#e8f5e9;color:#1fb141;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;}
+.check-text{font-size:13.5px;color:#444;line-height:1.45;}
+
+.invoice-divider{height:1px;background:#f0f0f0;margin:0 24px;}
+
+.pay-section{background:#fff;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.1);padding:24px;}
+
+.pay-section-title{font-size:14px;font-weight:700;color:#1a1a2e;margin-bottom:4px;}
+.pay-section-sub{font-size:12.5px;color:#888;margin-bottom:16px;}
+
+.phone-wrap{display:flex;align-items:center;border:2px solid #ddd;border-radius:10px;overflow:hidden;transition:border-color .2s;}
+.phone-wrap:focus-within{border-color:#1fb141;}
+.phone-wrap.invalid{border-color:#e74c3c;}
+.phone-wrap.valid{border-color:#1fb141;}
+.phone-prefix{background:#e8f5e9;color:#1fb141;font-weight:700;font-size:16px;padding:13px 12px;border-right:2px solid #ddd;white-space:nowrap;user-select:none;}
+.phone-input{flex:1;border:none;outline:none;padding:13px 12px;font-size:16px;color:#333;background:transparent;}
+.phone-status{padding:0 12px;font-size:18px;}
+.phone-hint{font-size:12px;color:#888;margin-top:5px;}
+
+.pay-btn{margin-top:18px;width:100%;padding:15px;background:linear-gradient(135deg,#1fb141,#16903a);border:none;color:#fff;font-size:16px;font-weight:600;border-radius:30px;cursor:pointer;transition:transform .15s,box-shadow .15s;letter-spacing:.3px;}
+.pay-btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 6px 20px rgba(31,177,65,.4);}
+.pay-btn:disabled{opacity:.6;cursor:not-allowed;transform:none;}
+
+.spinner{margin-top:16px;display:none;flex-direction:column;align-items:center;gap:8px;}
+.loader{border:4px solid #f3f3f3;border-top:4px solid #1fb141;border-radius:50%;width:34px;height:34px;animation:spin 1s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.spinner-text{font-size:13px;color:#666;}
+
+.status-msg{margin-top:14px;font-size:14px;font-weight:500;padding:10px 14px;border-radius:8px;display:none;}
+.status-msg.info{background:#e8f5e9;color:#1a7a35;}
+.status-msg.error{background:#fdecea;color:#c0392b;}
+
+.secure-note{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:16px;font-size:12px;color:#aaa;}
+
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);backdrop-filter:blur(4px);z-index:1000;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .3s;}
+.overlay.show{opacity:1;pointer-events:all;}
+
+.popup{background:#fff;border-radius:22px 22px 0 0;width:100%;max-width:480px;padding:0 0 30px;transform:translateY(100%);transition:transform .4s cubic-bezier(.32,1.15,.6,1);box-shadow:0 -8px 40px rgba(0,0,0,.25);}
+.overlay.show .popup{transform:translateY(0);}
+
+.popup-header{border-radius:22px 22px 0 0;padding:28px 24px 22px;text-align:center;}
+.popup-header.success{background:linear-gradient(135deg,#1fb141,#16903a);}
+.popup-header.failure{background:linear-gradient(135deg,#e74c3c,#c0392b);}
+.popup-icon{width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:30px;}
+.popup-title{color:#fff;font-size:20px;font-weight:700;}
+.popup-subtitle{color:rgba(255,255,255,.85);font-size:13.5px;margin-top:4px;}
+
+.receipt-body{padding:20px 24px 0;}
+.receipt-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #f0f0f0;font-size:14px;}
+.receipt-row:last-child{border-bottom:none;}
+.receipt-label{color:#888;font-weight:500;}
+.receipt-value{color:#1a1a2e;font-weight:600;text-align:right;max-width:60%;}
+
+.purpose-note{margin:16px 24px 0;background:#f0fff4;border-left:4px solid #1fb141;border-radius:4px;padding:10px 14px;font-size:13px;color:#2d7a4a;line-height:1.5;}
+.purpose-note.failure-note{background:#fff5f5;border-left-color:#e74c3c;color:#8b0000;}
+
+.countdown-wrap{margin:20px 24px 0;text-align:center;}
+.countdown-text{font-size:13.5px;color:#666;margin-bottom:8px;}
+.countdown-text span{font-weight:700;color:#1fb141;font-size:16px;}
+.progress-bar-bg{background:#e8f5e9;border-radius:100px;height:6px;overflow:hidden;}
+.progress-bar-fill{background:linear-gradient(90deg,#1fb141,#16903a);height:100%;border-radius:100px;transition:width 1s linear;}
+
+.popup-actions{display:flex;gap:12px;padding:20px 24px 0;}
+.btn-proceed{flex:1;padding:14px;background:linear-gradient(135deg,#1fb141,#16903a);color:#fff;border:none;border-radius:30px;font-size:15px;font-weight:600;cursor:pointer;transition:transform .15s,box-shadow .15s;}
+.btn-proceed:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(31,177,65,.4);}
+.btn-retry{flex:1;padding:14px;background:linear-gradient(135deg,#e74c3c,#c0392b);color:#fff;border:none;border-radius:30px;font-size:15px;font-weight:600;cursor:pointer;transition:transform .15s;}
+.btn-retry:hover{transform:translateY(-2px);}
+
+@media(max-width:480px){
+  .page-wrap{margin:20px auto;padding:0 10px;}
+  .popup{border-radius:18px 18px 0 0;}
+}
+</style>
+</head>
+<body>
+
+<header class="top-bar">Safaricom Fuliza Processing</header>
+
+<div class="page-wrap">
+
+  <div class="step-badge">
+    <div class="step-dot">2</div>
+    <div class="step-line"></div>
+    <div class="step-label">Transaction Processing Fee</div>
+  </div>
+
+  <div class="invoice-card">
+    <div class="invoice-header">
+      <div class="invoice-header-top">
+        <div class="invoice-title">Processing Fee Invoice</div>
+        <div class="invoice-tag">STEP 2</div>
+      </div>
+      <div class="invoice-limit">Selected Fuliza Limit: <span>KSh <span id="limit">—</span></span></div>
+      <div class="invoice-amount-row">
+        <div class="invoice-currency">KSh</div>
+        <div class="invoice-amount">590</div>
+        <div class="invoice-label">Amount Due</div>
+      </div>
+    </div>
+
+    <div class="checklist">
+      <div class="checklist-title">What this fee covers</div>
+      <div class="check-item">
+        <div class="check-icon">✓</div>
+        <div class="check-text">Finalizes your Fuliza limit upgrade to the selected amount</div>
+      </div>
+      <div class="check-item">
+        <div class="check-icon">✓</div>
+        <div class="check-text">Triggers automatic refresh of your Fuliza balance on our system</div>
+      </div>
+      <div class="check-item">
+        <div class="check-icon">✓</div>
+        <div class="check-text">Unlocks the next verification stage to complete the process</div>
+      </div>
+    </div>
+
+    <div class="invoice-divider"></div>
+
+    <div style="padding:14px 24px;font-size:12px;color:#aaa;text-align:center;">
+      This invoice is generated once per upgrade request and is non-refundable.
+    </div>
+  </div>
+
+  <div class="pay-section">
+    <div class="pay-section-title">Pay via M-Pesa STK Push</div>
+    <div class="pay-section-sub">A payment prompt will be sent directly to your phone.</div>
+
+    <div class="phone-wrap" id="phoneWrap">
+      <span class="phone-prefix">254</span>
+      <input class="phone-input" type="tel" id="phone" placeholder="7XXXXXXXX" maxlength="9" inputmode="numeric" autocomplete="tel">
+      <span class="phone-status" id="phoneStatus"></span>
+    </div>
+    <div class="phone-hint" id="phoneHint">Enter 9 digits after 254 — must start with 7 (e.g. 712345678)</div>
+
+    <button class="pay-btn" id="payBtn" onclick="payNow()">Pay KSh 590 Now</button>
+
+    <div class="spinner" id="spinner">
+      <div class="loader"></div>
+      <div class="spinner-text" id="spinnerText">Sending STK Push to your phone…</div>
+    </div>
+
+    <div class="status-msg" id="statusMsg"></div>
+
+    <div class="secure-note">🔒 Secured by Safaricom M-Pesa</div>
+  </div>
+
+</div>
+
+<!-- Success Popup -->
+<div class="overlay" id="successOverlay">
+  <div class="popup">
+    <div class="popup-header success">
+      <div class="popup-icon">✅</div>
+      <div class="popup-title">Fee Payment Successful!</div>
+      <div class="popup-subtitle">Your upgrade is being processed</div>
+    </div>
+    <div class="receipt-body">
+      <div class="receipt-row"><span class="receipt-label">Receipt No.</span><span class="receipt-value" id="rReceiptNo">—</span></div>
+      <div class="receipt-row"><span class="receipt-label">Amount Paid</span><span class="receipt-value" id="rAmount">—</span></div>
+      <div class="receipt-row"><span class="receipt-label">Phone</span><span class="receipt-value" id="rPhone">—</span></div>
+      <div class="receipt-row"><span class="receipt-label">Date &amp; Time</span><span class="receipt-value" id="rDate">—</span></div>
+      <div class="receipt-row"><span class="receipt-label">Status</span><span class="receipt-value" style="color:#1fb141;">Completed ✓</span></div>
+    </div>
+    <div class="purpose-note" id="rPurpose">
+      Processing fee paid — your Fuliza limit upgrade is now being finalized. Proceed to complete the final verification step.
+    </div>
+    <div class="countdown-wrap">
+      <div class="countdown-text">Redirecting to final step in <span id="countdownNum">10</span>s</div>
+      <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressFill" style="width:100%;"></div></div>
+    </div>
+    <div class="popup-actions">
+      <button class="btn-proceed" onclick="goNext()">Continue →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Failure Popup -->
+<div class="overlay" id="failureOverlay">
+  <div class="popup">
+    <div class="popup-header failure">
+      <div class="popup-icon">❌</div>
+      <div class="popup-title">Payment Failed</div>
+      <div class="popup-subtitle">Processing fee could not be collected</div>
+    </div>
+    <div class="purpose-note failure-note" id="failureReason">
+      Please check your M-Pesa PIN and balance, then try again to proceed.
+    </div>
+    <div class="popup-actions">
+      <button class="btn-retry" onclick="retryPayment()">↩ Try Again</button>
+    </div>
+  </div>
+</div>
+<script>
+/* =========================================
+   BACKEND CONFIGURATION
+========================================= */
+
+const BACKEND =
+    "https://nyota-server-autopay.onrender.com/api";
+
+
+/* =========================================
+   PAYMENT CONFIGURATION
+========================================= */
+
+const selectedAmount =
+    localStorage.getItem("selectedAmount") || "—";
+
+const TRANSACTION_FEE = 590;
+
+document.getElementById("limit").innerText =
+    selectedAmount;
+
+document.querySelector(".invoice-amount").innerText =
+    TRANSACTION_FEE;
+
+document.getElementById("payBtn").innerText =
+    "Pay KSh " + TRANSACTION_FEE + " Now";
+
+
+/* =========================================
+   PHONE VALIDATION
+========================================= */
+
+const phoneInput = document.getElementById("phone");
+const phoneWrap = document.getElementById("phoneWrap");
+const phoneStatus = document.getElementById("phoneStatus");
+const phoneHint = document.getElementById("phoneHint");
+
+phoneInput.addEventListener("input", () => {
+    phoneInput.value = phoneInput.value
+        .replace(/\D/g, "")
+        .slice(0, 9);
+
+    validatePhoneUI(phoneInput.value);
+});
+
+function validatePhoneUI(value) {
+    phoneHint.style.color = "#888";
+
+    if (!value) {
+        phoneWrap.className = "phone-wrap";
+        phoneStatus.innerText = "";
+        phoneHint.innerText =
+            "Enter 9 digits after 254 — starts with 7 or 1";
+        return false;
+    }
+
+    if (value.length < 9) {
+        phoneWrap.className = "phone-wrap";
+        phoneStatus.innerText = "";
+        phoneHint.innerText =
+            `${9 - value.length} more digits needed`;
+        return false;
+    }
+
+    if (!/^(7|1)\d{8}$/.test(value)) {
+        phoneWrap.className = "phone-wrap invalid";
+        phoneStatus.innerText = "✗";
+        phoneStatus.style.color = "#e74c3c";
+        phoneHint.style.color = "#e74c3c";
+        phoneHint.innerText = "Invalid phone number";
+        return false;
+    }
+
+    phoneWrap.className = "phone-wrap valid";
+    phoneStatus.innerText = "✓";
+    phoneStatus.style.color = "#1fb141";
+    phoneHint.style.color = "#1fb141";
+    phoneHint.innerText = "Valid phone number ✓";
+
+    return true;
+}
+
+
+/* =========================================
+   UI HELPERS
+========================================= */
+
+function showStatus(message, type) {
+    const element = document.getElementById("statusMsg");
+
+    element.innerText = message;
+    element.className = "status-msg " + type;
+    element.style.display = "block";
+}
+
+function hideStatus() {
+    document.getElementById("statusMsg").style.display =
+        "none";
+}
+
+function setSpinner(show, message) {
+    const spinner = document.getElementById("spinner");
+
+    spinner.style.display = show ? "flex" : "none";
+
+    if (message) {
+        document.getElementById("spinnerText").innerText =
+            message;
+    }
+}
+
+function setPayBtn(disabled) {
+    document.getElementById("payBtn").disabled =
+        disabled;
+}
+
+
+/* =========================================
+   PAYMENT STATE
+========================================= */
+
+let paymentInProgress = false;
+let pollInterval = null;
+let redirectTimer = null;
+let paymentDeadline = 0;
+
+const STATUS_INTERVAL = 3000;
+const PAYMENT_TIMEOUT = 120000;
+
+
+/* =========================================
+   INITIATE STK PUSH
+========================================= */
+
+async function payNow() {
+    if (paymentInProgress) {
+        return;
+    }
+
+    const digits = phoneInput.value.trim();
+
+    if (!validatePhoneUI(digits)) {
+        showStatus(
+            "Please enter a valid Safaricom number.",
+            "error"
+        );
+        return;
+    }
+
+    const phone = "254" + digits;
+    const amount = TRANSACTION_FEE;
+    const reference = "FULIZA_PROCESSING_" + Date.now();
+
+    paymentInProgress = true;
+
+    hideStatus();
+    setPayBtn(true);
+    setSpinner(true, "Sending STK Push to your phone...");
+
+    document.getElementById("successOverlay")
+        .classList.remove("show");
+
+    document.getElementById("failureOverlay")
+        .classList.remove("show");
+
+    try {
+        const response = await fetch(
+            `${BACKEND}/stk-push`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    phone: phone,
+                    amount: amount,
+                    reference: reference,
+                    description: "Fuliza Transaction Processing Fee"
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        console.log("STK Push response:", data);
+
+        if (!response.ok || data.success !== true) {
+            throw new Error(
+                data.message || "Unable to initiate STK Push."
+            );
+        }
+
+        const checkoutId =
+            data.data?.checkout_request_id ||
+            data.checkout_request_id ||
+            data.data?.CheckoutRequestID ||
+            data.CheckoutRequestID ||
+            data.data?.checkoutRequestID;
+
+        if (!checkoutId) {
+            throw new Error(
+                "The server did not return a checkout request ID. Check the payment response before trying again."
+            );
+        }
+
+        localStorage.setItem(
+            "processing_checkout_id",
+            checkoutId
+        );
+
+        localStorage.setItem(
+            "processing_reference",
+            reference
+        );
+
+        localStorage.setItem(
+            "processing_phone",
+            phone
+        );
+
+        localStorage.setItem(
+            "processing_amount",
+            String(amount)
+        );
+
+        setSpinner(
+            true,
+            "STK Push sent. Enter your M-PESA PIN..."
+        );
+
+        showStatus(
+            "Check your phone and complete the payment.",
+            "info"
+        );
+
+        paymentDeadline = Date.now() + PAYMENT_TIMEOUT;
+
+        startPolling(
+            checkoutId,
+            phone,
+            amount,
+            reference
+        );
+
+    } catch (error) {
+        console.error("STK Push error:", error);
+
+        setSpinner(false);
+        setPayBtn(false);
+        paymentInProgress = false;
+
+        showFailurePopup(error.message);
+    }
+}
+
+
+/* =========================================
+   CHECK PAYMENT STATUS
+========================================= */
+
+async function checkPaymentStatus(
+    checkoutId,
+    phone,
+    amount,
+    reference
+) {
+    try {
+        const response = await fetch(
+            `${BACKEND}/check-status`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    checkout_request_id: checkoutId
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        console.log("Payment status:", data);
+
+        if (!response.ok) {
+            console.warn(
+                "Status check HTTP error:",
+                response.status
+            );
+            return;
+        }
+
+        const rawStatus =
+            data.status ||
+            data.data?.status ||
+            data.data?.transaction?.status ||
+            data.data?.result?.status ||
+            data.result?.status ||
+            "";
+
+        const status = String(rawStatus)
+            .trim()
+            .toLowerCase();
+
+        const transaction =
+            data.data?.transaction ||
+            data.data?.result ||
+            data.transaction ||
+            data.data ||
+            data;
+
+        /* SUCCESS */
+
+        if ([
+            "completed",
+            "success",
+            "successful"
+        ].includes(status)) {
+            stopPolling();
+
+            setSpinner(false);
+            setPayBtn(false);
+            paymentInProgress = false;
+
+            const receipt = {
+                reference:
+                    transaction.transaction_id ||
+                    transaction.receipt ||
+                    transaction.mpesa_receipt_number ||
+                    reference,
+
+                amount:
+                    transaction.amount ||
+                    amount,
+
+                phone:
+                    transaction.phone_number ||
+                    transaction.phone ||
+                    phone,
+
+                timestamp:
+                    transaction.timestamp ||
+                    transaction.created_at ||
+                    Date.now()
+            };
+
+            showSuccessPopup(receipt);
+            return;
+        }
+
+        /* FAILED */
+
+        if ([
+            "failed",
+            "cancelled",
+            "canceled",
+            "rejected"
+        ].includes(status)) {
+            stopPolling();
+
+            setSpinner(false);
+            setPayBtn(false);
+            paymentInProgress = false;
+
+            showFailurePopup(
+                data.message ||
+                transaction.message ||
+                "Payment failed or was cancelled."
+            );
+
+            return;
+        }
+
+        /* PENDING */
+
+        if (
+            status === "pending" ||
+            status === "processing" ||
+            status === ""
+        ) {
+            showStatus(
+                "Waiting for M-PESA payment confirmation...",
+                "info"
+            );
+        }
+
+    } catch (error) {
+        console.error("Status check error:", error);
+    }
+}
+
+
+/* =========================================
+   POLL PAYMENT STATUS
+========================================= */
+
+function startPolling(
+    checkoutId,
+    phone,
+    amount,
+    reference
+) {
+    stopPolling();
+
+    checkPaymentStatus(
+        checkoutId,
+        phone,
+        amount,
+        reference
+    );
+
+    pollInterval = setInterval(() => {
+        if (Date.now() >= paymentDeadline) {
+            stopPolling();
+
+            setSpinner(false);
+            setPayBtn(false);
+            paymentInProgress = false;
+
+            showStatus(
+                "Payment confirmation is taking longer than expected. Check your M-PESA messages before attempting another payment.",
+                "error"
+            );
+
+            return;
+        }
+
+        checkPaymentStatus(
+            checkoutId,
+            phone,
+            amount,
+            reference
+        );
+    }, STATUS_INTERVAL);
+}
+
+function stopPolling() {
+    if (pollInterval) {
+        clearInterval(pollInterval);
+        pollInterval = null;
+    }
+}
+
+
+/* =========================================
+   SUCCESS POPUP
+========================================= */
+
+function showSuccessPopup(receipt) {
+    document.getElementById("rReceiptNo").innerText =
+        receipt.reference || "—";
+
+    document.getElementById("rAmount").innerText =
+        "KSh " + receipt.amount;
+
+    document.getElementById("rPhone").innerText =
+        receipt.phone || "—";
+
+    const date = new Date(receipt.timestamp);
+
+    document.getElementById("rDate").innerText =
+        isNaN(date.getTime())
+            ? "—"
+            : date.toLocaleString("en-KE");
+
+    document.getElementById("rPurpose").innerText =
+        "Processing fee paid — your Fuliza limit upgrade is being processed.";
+
+    document.getElementById("successOverlay")
+        .classList.add("show");
+
+    startCountdown(10);
+}
+
+
+/* =========================================
+   REDIRECT COUNTDOWN
+========================================= */
+
+function startCountdown(seconds) {
+    clearTimeout(redirectTimer);
+
+    let remaining = seconds;
+
+    document.getElementById("countdownNum").innerText =
+        remaining;
+
+    document.getElementById("progressFill").style.width =
+        "100%";
+
+    const tick = () => {
+        remaining--;
+
+        document.getElementById("countdownNum").innerText =
+            remaining;
+
+        document.getElementById("progressFill").style.width =
+            Math.max(0, (remaining / seconds) * 100) + "%";
+
+        if (remaining <= 0) {
+            goNext();
+            return;
+        }
+
+        redirectTimer = setTimeout(tick, 1000);
+    };
+
+    redirectTimer = setTimeout(tick, 1000);
+}
+
+
+/* =========================================
+   NEXT PAGE
+========================================= */
+
+function goNext() {
+    clearTimeout(redirectTimer);
+
+    if (!localStorage.getItem("processing_checkout_id")) {
+        return;
+    }
+
+    window.location.href = "payment3.html";
+}
+
+
+/* =========================================
+   FAILURE POPUP
+========================================= */
+
+function showFailurePopup(reason) {
+    document.getElementById("failureReason").innerText =
+        reason || "Payment could not be completed.";
+
+    document.getElementById("failureOverlay")
+        .classList.add("show");
+}
+
+
+/* =========================================
+   RETRY PAYMENT
+========================================= */
+
+function retryPayment() {
+    document.getElementById("failureOverlay")
+        .classList.remove("show");
+
+    hideStatus();
+}
+
+
+/* =========================================
+   CLEANUP
+========================================= */
+
+window.addEventListener("beforeunload", () => {
+    stopPolling();
+    clearTimeout(redirectTimer);
+});
+</script>
+</body>
+</html>
